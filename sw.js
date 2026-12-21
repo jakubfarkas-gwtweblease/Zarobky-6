@@ -1,0 +1,18 @@
+const prefix='zarobky-six-v'
+const version=prefix+'1'
+const root=self.registration.scope
+const assets=['./','index.html','app.js','style.css','storage.js','core.js','jazda.svg','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png']
+self.addEventListener('install',e=>e.waitUntil(
+  caches.open(version).then(c=>c.addAll(assets.map(path=>new Request(new URL(path,root),{cache:'reload'}))))
+))
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+  for(const key of await caches.keys())if(key.startsWith(prefix)&&key!==version)await caches.delete(key)
+  await self.clients.claim()
+})()))
+self.addEventListener('message',e=>{if(e.data==='update')self.skipWaiting()})
+self.addEventListener('fetch',e=>{
+  if(e.request.method!=='GET'||!e.request.url.startsWith(root))return
+  const path=e.request.url.slice(root.length).split('?')[0]||'./'
+  if(!assets.includes(path))return
+  e.respondWith(caches.open(version).then(c=>c.match(new URL(path,root).href)).then(r=>r||fetch(e.request)))
+})
