@@ -11,6 +11,7 @@ const paths={
   play:'M6 4v16l14-8z',pause:'M8 5v14m8-14v14',stop:'M5 5h14v14H5z',
   sun:'M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0',
   gear:'M10 3V2h4l.6 2.5 2 .9L19 4l2 3-1.5 2.3.6 1.7L22 12v3l-2.6.7-1.1 1.6.6 2.4-3 1.6-2-1.7h-3l-2 1.7-3-1.6.6-2.4-1.1-1.6L2 15v-3l2.5-1 .6-1.7L3.5 7l2-3L8 5.4l2-.9zM15.5 12a3.5 3.5 0 1 0-7 0 3.5 3.5 0 1 0 7 0',
+  photo:'M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M17 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
   share:'M12 15V2m-5 5 5-5 5 5M6 10H4v11h16V10h-2',
   clock:'M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0M12 7v5l3 2',
   check:'M4 12l5 5L20 6', close:'M6 6l12 12M6 18 18 6',back:'m15 6-6 6 6 6',next:'m9 6 6 6-6 6',
@@ -37,8 +38,17 @@ const human=t=>date(t)===date(Date.now())?'Dnes':date(t)===date(add(Date.now(),-
 const byNewest=(a,b)=>(b.end||b.start)-(a.end||a.start)
 const rate=n=>n===null?'—':money(n)
 let data,tab='home',kind='week',cursor=day(Date.now()),historyDay=cursor,monthCursor=cursor
-let pending=false,undoInfo,offline=false,registration,refreshing=false,sunny=false,review,editId,inputs,toastTimer
+let pending=false,offline=false,registration,refreshing=false,sunny=false,review,editId,inputs,toastTimer
 let drawnAt=0
+const pictures=new Map([['mesto','Bratislava'],['hory','Tatry'],['more','More'],['none','Bez obrázka']])
+const pictureKey='zarobky6-obrazok'+(location.search==='?skuska'?'-test':'')
+const ownPicture=value=>typeof value==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(value)
+let picture='none',pictureSrc=''
+try{
+  const saved=localStorage.getItem(pictureKey)
+  if(pictures.has(saved))picture=saved
+  else if(ownPicture(saved)){picture='own';pictureSrc=saved}
+}catch{}
 try{sunny=localStorage.getItem('zarobky6-sun')==='1'}catch{}
 const shift=()=>data.shifts.at(-1)?.end===null?data.shifts.at(-1):null
 const running=s=>s?.parts.at(-1)[1]===null
@@ -47,18 +57,48 @@ const completed=t=>data.orders.filter(o=>o.end&&date(o.end)===date(t)).sort(byNe
 const order=id=>data.orders.find(o=>o.id===id)
 const elapsed=(s,now)=>lengthOf(intervals([s],now))
 const findOverlap=o=>data.orders.some(x=>x.id!==o.id&&x.start<(o.end||Infinity)&&(x.end||Infinity)>o.start)
-function notify(msg,undo=false,error=false){
+const undos=new Map()
+function dismissUndo(id){
+  const u=undos.get(id)
+  if(!u)return
+  clearTimeout(u.timer)
+  u.bar.remove()
+  undos.delete(id)
+}
+function offerUndo(before,removed){
+  const id=before.id
+  dismissUndo(id)
+  if(!toast.classList.contains('error'))toast.hidden=true
+  const bar=document.createElement('div')
+  bar.className='undoBar'
+  const message=(removed?'Vymazané':'Doručené')+' · '+services[before.svc]+' '+money(worth(before))
+  bar.innerHTML=`<span>${message}</span>`+btn('undo','Vrátiť','',id)
+  const list=$('#undos')
+  list.append(bar)
+  list.scrollTop=list.scrollHeight
+  const timer=setTimeout(()=>dismissUndo(id),5000)
+  undos.set(id,{before,removed,until:Date.now()+5000,timer,bar})
+}
+async function undoOrder(id){
+  const u=undos.get(id)
+  if(!u||Date.now()>=u.until)return dismissUndo(id)
+  if(u.removed?order(id):!order(id)?.end)return dismissUndo(id)
+  if(await change(d=>{
+    if(u.removed)d.orders.push(u.before)
+    else Object.assign(d.orders.find(x=>x.id===id),u.before)
+  }))dismissUndo(id)
+}
+function notify(msg,error=false){
   clearTimeout(toastTimer)
   toast.hidden=false
   toast.className=error?'error':''
   toast.textContent=msg
-  if(undo)toast.insertAdjacentHTML('beforeend',btn('undo','Vrátiť'))
   if(error)toast.insertAdjacentHTML('beforeend',ib('hide','close','Zavrieť'))
-  else toastTimer=setTimeout(()=>toast.hidden=true,undo?5000:2300)
+  else toastTimer=setTimeout(()=>toast.hidden=true,2300)
 }
 function warn(msg){
   if(dlg.open){const node=$('#err');node.textContent=msg;node.hidden=false;node.scrollIntoView({block:'nearest'})}
-  else notify(msg,false,true)
+  else notify(msg,true)
 }
 function sheet(heading,body,cls=''){
   dlg.className=cls
@@ -74,6 +114,7 @@ async function change(mutator,msg='',backup=false){
     const next=structuredClone(data)
     mutator(next)
     data=await save(next,backup)
+    if(backup)for(const id of undos.keys())dismissUndo(id)
     close()
     render()
     if(msg)notify(msg)
@@ -81,13 +122,18 @@ async function change(mutator,msg='',backup=false){
   }catch(e){warn(e.message||'Zmenu sa nepodarilo uložiť.');return false}
   finally{pending=false}
 }
-const patch=(id,changes,msg)=>change(d=>Object.assign(d.orders.find(o=>o.id===id),changes),msg)
+async function patch(id,changes,msg){
+  const ok=await change(d=>Object.assign(d.orders.find(o=>o.id===id),changes),msg)
+  if(ok)dismissUndo(id)
+  return ok
+}
 function render(){
   document.body.classList.toggle('sunny',sunny)
   $('#tools').innerHTML=ib('sun','sun',sunny?'Vypnúť slnečný režim':'Zapnúť slnečný režim','',sunny?'on':'')+
-    ib('share','share','Zdieľať')+ib('settings','gear','Nastavenia')
+    ib('settings','gear','Nastavenia')
   $('#tabs').innerHTML=[['home','Dnes','pulse'],['hist','História','cal'],['stats','Štatistiky','chart']].map(([k,t,i])=>
     btn('tab',icon(i,17)+t,tab===k?'selected':'',k)).join('')
+  $('.quick').innerHTML=btn('nothing',icon('share',18)+'Nič','soft')+btn('activeShare',icon('share',18)+'Double','soft')
   $('#dock').innerHTML=keys.map(k=>btn('add',icon(k,25)+services[k],k,k,'Pridať '+services[k])).join('')
   drawnAt=Date.now()
   el.innerHTML=tab==='home'?home(drawnAt):tab==='stats'?analytics(drawnAt):historyView()
@@ -98,7 +144,8 @@ function live(now){
   const w=work(data,day(now),add(day(now),1),now)
   const recent=sum(data.orders.filter(o=>o.end&&o.end>now-hour&&o.end<=now))
   return `<section class="hero">
-    <div class="sky"></div>
+    ${picture==='none'?btn('pictures',icon('photo',23)+'Vybrať obrázok','choosePicture'):
+      `<div class="sky" style="background-image:url(${picture==='own'?pictureSrc:picture+'.jpg'})"></div>`+btn('pictures','','choosePicture filled','','Zmeniť obrázok')}
     <div class="topline">${long(now)}</div>
     <div class="total" style="--digits:${money(today).length}">${money(today)}</div>
     <div class="sub">${active.length?'Po doručení <b>'+money(today+sum(active))+'</b>':done.length?icon('check',16)+' Všetko doručené':'Dnešný zárobok'}</div>
@@ -123,30 +170,34 @@ function home(now){
     (!done.length&&!active.length?`<section class="startHint card">
        <div class="miniRoute">${icon('bag',27)}</div>
        <div><h2>${shift()?'Čakáš na objednávku':'Prvá objednávka'}</h2><p>Ťukni dole na Bolt, Wolt alebo Bistro a zadaj sumu.</p></div>
-      </section>${!data.orders.length?btn('csvIn',icon('file',19)+'Importovať pôvodné CSV','link full import'):''}`:'')+
-    `<div class="quick">${btn('activeShare',icon('share',17)+'Rozvoz','soft')}${btn('nothing','Nič','soft')}${btn('sumShare',icon('share',17)+'Súčet','soft')}</div>`
+      </section>${!data.orders.length?btn('csvIn',icon('file',19)+'Importovať pôvodné CSV','link full import'):''}`:'')
 }
 const qualifies=o=>o.svc==='bistro'?estimate(o.leave-o.arrive)>0:o.svc==='bolt'&&o.leave-o.arrive>=limits.bolt
 function timerText(o,now){
   const n=now-o.arrive,more=n-limits[o.svc]
   return more<0?'Do limitu '+watch(-more):o.svc==='bistro'?'Odhad '+money(estimate(n)):'Limit uplynul'
 }
+function orderLine(o,now){
+  const label=services[o.svc]+(o.double?' · 2×':'')
+  const time=o.end?hm(o.start)+' – '+hm(o.end)+' · '+span(o.end-o.start):
+    (date(o.start)!==date(now)?human(o.start)+' · ':'')+hm(o.start)+` · <span data-clock="${o.start}">${watch(now-o.start)}</span>`
+  const info=`<span class="orderInfo"><span class="orderTitle"><b>${label}</b><b class="cash">${money(worth(o))}</b></span>
+    <small>${time}</small>${o.end&&o.comp?'<small>z toho '+money(o.comp)+'</small>':''}</span>`
+  return `<div class="orderLine">${btn('detail',badge(o.svc)+info+icon('next',15),'orderDetail',o.id)}
+    ${ib('orderShare','share','Zdieľať objednávku '+label,o.id,'shareOrder')}
+    ${ib('delete','trash','Vymazať objednávku '+label,o.id,'removeOrder')}</div>`
+}
 function activeCard(o,now){
   const wait=o.arrive&&!o.leave
-  const tag=date(o.start)!==date(now)?human(o.start)+' · ':''
   return `<article class="card order ${o.svc}">
-    <div class="row">${badge(o.svc)}<div class="grow"><h3>${services[o.svc]} ${o.double?'· 2×':''}</h3>
-    <small>${tag}${hm(o.start)} · <span data-clock="${o.start}">${watch(now-o.start)}</span></small></div>
-    <b class="cash">${money(worth(o))}</b>${ib('detail','more','Možnosti objednávky',o.id)}</div>
+    ${orderLine(o,now)}
     ${wait?`<div class="waiting"><strong data-clock="${o.arrive}">${watch(now-o.arrive)}</strong><b data-wait="${o.id}">${timerText(o,now)}</b></div>`:''}
     <div class="actions">
     ${!o.arrive&&limits[o.svc]?btn('arrive',icon('clock',18)+'Čakám','soft',o.id):wait?btn('leave','Odchod','soft',o.id):btn('comp','+ Komp.','soft',o.id)}
     ${btn('deliver',icon('check',19)+'Doručené','primary',o.id)}
     </div></article>`
 }
-function row(o){
-  return btn('detail',badge(o.svc)+`<div class="grow"><b>${services[o.svc]}${o.double?' · 2×':''}</b><small>${hm(o.start)} – ${o.end?hm(o.end)+' · '+span(o.end-o.start):'na ceste'}</small></div><div class="right"><b>${money(worth(o))}</b>${o.comp?'<small>z toho '+money(o.comp)+'</small>':''}</div>`+icon('next',16),'entry',o.id)
-}
+function row(o){return orderLine(o,Date.now())}
 
 const weekNames=['Po','Ut','St','Št','Pi','So','Ne']
 const monthName=t=>cap(fmt(t,{month:'long',year:'numeric'}))
@@ -257,8 +308,44 @@ async function share(text){
     close();notify('Text je v schránke.')
   }catch(e){if(e.name!=='AbortError')sheet('Skopíruj text','<pre>'+text+'</pre>')}
 }
-function shareMenu(){
-  sheet('Zdieľať',menu([['activeShare','route','Rozvoz a dnešný súčet'],['nothing','close','Zatiaľ nič'],['sumShare','share','Dnešný súčet'],['report','chart','Denný súhrn',date(Date.now())]]))
+function choosePicture(){
+  const cards=[...pictures].map(([key,name])=>{
+    const preview=key==='none'?`<span>${icon('photo',28)}</span>`:`<img src="${key}.jpg" alt="">`
+    return `<button type="button" data-act="picture" data-id="${key}" aria-pressed="${key===picture}">${preview}${name}</button>`
+  })
+  sheet('Vybrať obrázok','<div class="pictures">'+cards.join('')+'</div>'+
+    btn('ownPicture',icon('photo')+'Vybrať z fotiek','primary full')+
+    '<input type="file" id="ownPhoto" accept="image/*" hidden>')
+  $('#ownPhoto').onchange=usePhoto
+}
+function setPicture(value){
+  const own=ownPicture(value)
+  if(!own&&!pictures.has(value))return
+  picture=own?'own':value
+  pictureSrc=own?value:''
+  close();render()
+  try{localStorage.setItem(pictureKey,value)}catch{notify('Výber sa nepodarilo uložiť.')}
+}
+async function usePhoto(event){
+  const input=event.target,file=input.files[0]
+  if(!file)return
+  input.value=''
+  const url=URL.createObjectURL(file)
+  try{
+    const img=new Image()
+    img.src=url
+    await img.decode()
+    if(!input.isConnected||!dlg.open)return
+    const scale=Math.min(1,768/Math.max(img.naturalWidth,img.naturalHeight))
+    const canvas=document.createElement('canvas')
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale))
+    canvas.height=Math.max(1,Math.round(img.naturalHeight*scale))
+    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)
+    const result=canvas.toDataURL('image/jpeg',.84)
+    if(!ownPicture(result))throw Error()
+    setPicture(result)
+  }catch{if(input.isConnected&&dlg.open)warn('Fotku sa nepodarilo otvoriť. Skús inú.')}
+  finally{URL.revokeObjectURL(url)}
 }
 function menu(list){
   return list.map(([act,k,t,id])=>btn(act,icon(k)+`<span class="grow">${t}</span>`+icon('next',17),'entry',id)).join('')
@@ -371,9 +458,9 @@ function shiftDetail(s){
 }
 function settings(){
   sheet('Nastavenia',`<p id="offline">${offline?'✓ Pripravené aj bez internetu':'Offline režim zatiaľ nie je pripravený'}</p>
-    ${menu([['csvIn','file','Importovať CSV'],['csvOut','share','Exportovať CSV'],['backup','file','Uložiť úplnú zálohu'],['restore','route','Obnoviť zo zálohy'],['recovery','back','Lokálne kópie'],['refresh','pulse',registration?.waiting?'Nainštalovať aktualizáciu':'Skontrolovať aktualizácie']])}
+    ${menu([['pictures','photo','Vybrať obrázok'],['csvIn','file','Importovať CSV'],['csvOut','share','Exportovať CSV'],['backup','file','Uložiť úplnú zálohu'],['restore','route','Obnoviť zo zálohy'],['recovery','back','Lokálne kópie'],['refresh','pulse',registration?.waiting?'Nainštalovať aktualizáciu':'Skontrolovať aktualizácie']])}
     <p>Prvá nová objednávka spustí smenu alebo ukončí pauzu. Časy smien sa do CSV neukladajú. Na prenos všetkých údajov použi úplnú zálohu.</p>
-    <p>Záznamy zostávajú v tomto zariadení. Pred vymazaním dát alebo výmenou telefónu si ulož zálohu do Súborov.</p><small>Zárobky 6.0</small>`)
+    <p>Záznamy zostávajú v tomto zariadení. Pred vymazaním dát alebo výmenou telefónu si ulož zálohu do Súborov.</p><small>Zárobky 6.1</small>`)
 }
 function download(body,type,ext){
   const link=document.createElement('a')
@@ -425,7 +512,9 @@ async function act(a,id,b){
       sunny=!sunny
       try{localStorage.setItem('zarobky6-sun',sunny?'1':'0')}catch{}
       render();return
-    case 'share':return shareMenu()
+    case 'pictures':return choosePicture()
+    case 'picture':return setPicture(id)
+    case 'ownPicture':return $('#ownPhoto').click()
     case 'settings':return settings()
     case 'close':return close()
     case 'hide':toast.hidden=true;return
@@ -461,8 +550,10 @@ async function act(a,id,b){
       const changes={...(waiting?{leave:now}:{}),...(a==='deliver'?{end:now}:{})}
       const updated={...o,...changes}
       if(waiting&&!qualifies(updated))changes.resolution='skipped'
-      if(await patch(id,changes,waiting&&qualifies(updated)?'':a==='deliver'?'Doručené · '+money(worth(o)):'Čakanie ukončené')){
-        if(waiting&&qualifies(updated))resolveWait(order(id))
+      if(await patch(id,changes)){
+        if(a==='deliver')offerUndo(o,false)
+        else if(waiting&&qualifies(updated))resolveWait(order(id))
+        else notify('Čakanie ukončené')
       }
       return
     }
@@ -470,16 +561,10 @@ async function act(a,id,b){
     case 'unresolved':return sheet('Čakajúce kompenzácie',data.orders.filter(x=>x.leave&&x.end&&!x.resolution&&qualifies(x)).map(x=>btn('resolve',badge(x.svc)+services[x.svc]+' · '+human(x.start)+' '+hm(x.start)+icon('next'),'entry',x.id)).join(''))
     case 'applyWait':if(!o.resolution)return patch(id,{comp:o.comp+estimate(o.leave-o.arrive),resolution:'accepted'},'Kompenzácia pridaná');return
     case 'skip':return patch(id,{resolution:'skipped'})
-    case 'delete':return sheet('Vymazať objednávku?',line(services[o.svc]+' · '+hm(o.start),money(worth(o)))+btn('doDelete','Vymazať','primary full red',id)+btn('close','Ponechať','full link'))
-    case 'doDelete':
-      if(await change(d=>d.orders=d.orders.filter(x=>x.id!==id))){
-        undoInfo={o,until:Date.now()+5000}
-        notify('Objednávka vymazaná',true)
-      }
+    case 'delete':
+      if(o&&await change(d=>d.orders=d.orders.filter(x=>x.id!==id)))offerUndo(o,true)
       return
-    case 'undo':
-      if(undoInfo&&now<=undoInfo.until&&!order(undoInfo.o.id))return change(d=>d.orders.push(undoInfo.o),'Objednávka obnovená')
-      return
+    case 'undo':return undoOrder(id)
     case 'edit':return edit(o)
     case 'addPast':{
       const end=Math.min(now,t+12*hour)
@@ -490,9 +575,9 @@ async function act(a,id,b){
     case 'shareText':return share(dlg.querySelector('pre').textContent)
     case 'nothing':return share('Zatiaľ nič')
     case 'orderShare':return share(orderText(o))
-    case 'sumShare':case 'activeShare':{
+    case 'activeShare':{
       const active=openOrders(),total=sum(completed(now))
-      const list=a==='activeShare'?active.map(orderText):[]
+      const list=active.map(orderText)
       return share([...list,'Zatiaľ je to '+money(total),'Treba doručiť '+active.length+(active.length?', potom bude '+money(total+sum(active)):'')].join('\n'))
     }
     case 'csvIn':case 'restore':{

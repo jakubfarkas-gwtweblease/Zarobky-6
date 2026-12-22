@@ -1,8 +1,8 @@
 const prefix='zarobky-six-v'
-const version=prefix+'3'
-const assetUrl=path=>new URL(path+(['app.js','style.css'].includes(path)?'?v=603':''),root)
+const version=prefix+'610'
+const assetUrl=path=>new URL(path+(['app.js','style.css'].includes(path)?'?v=610':''),root)
 const root=self.registration.scope
-const assets=['./','index.html','app.js','style.css','storage.js','core.js','jazda.svg','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png']
+const assets=['./','index.html','app.js','style.css','storage.js','core.js','mesto.jpg','hory.jpg','more.jpg','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png']
 self.addEventListener('install',e=>e.waitUntil(
   caches.open(version).then(c=>c.addAll(assets.map(path=>new Request(assetUrl(path),{cache:'reload'}))))
 ))
