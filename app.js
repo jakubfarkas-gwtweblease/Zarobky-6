@@ -564,7 +564,8 @@ function tick(){
 }
 async function boot(){
   try{
-    if(location.search==='?skuska')document.querySelector('header b').textContent='Test'    data=await connect()
+    if(location.search==='?skuska')document.querySelector('header b').textContent='Test'
+    data=await connect()
     render()
     setInterval(tick,1000)
     document.addEventListener('visibilitychange',tick)

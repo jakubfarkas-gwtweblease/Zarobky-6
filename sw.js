@@ -1,5 +1,5 @@
 const prefix='zarobky-six-v'
-const version=prefix+'1'
+const version=prefix+'2'
 const root=self.registration.scope
 const assets=['./','index.html','app.js','style.css','storage.js','core.js','jazda.svg','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png']
 self.addEventListener('install',e=>e.waitUntil(

@@ -69,3 +69,9 @@ test('Nové spustenie bez prístupu na sieť po inštalácii',async()=>{
     assert.deepEqual(await result,file(path.split('?')[0]||'index.html'))
   }
 })
+test('Kontrola spustiteľnosti všetkých modulov',async()=>{
+  const {execFileSync}=await import('node:child_process')
+  for(const path of ['app.js','core.js','storage.js','sw.js']){
+    execFileSync(process.execPath,['--input-type=module','--check'],{input:file(path)})
+  }
+})
