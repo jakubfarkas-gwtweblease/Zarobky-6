@@ -63,7 +63,7 @@ test('Nové spustenie bez prístupu na sieť po inštalácii',async()=>{
   await events.install({waitUntil:p=>p})
   await events.activate({waitUntil:p=>p})
   vm.runInNewContext(code,{...env})
-  for(const path of ['','?skuska','index.html','app.js','style.css','storage.js','core.js','mesto.jpg','hory.jpg','more.jpg','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png']){
+  for(const path of ['','?skuska','index.html','app.js','style.css','storage.js','core.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png']){
     let result
     events.fetch({request:new Request(scope+path),respondWith:p=>result=p})
     assert.deepEqual(await result,file(path.split('?')[0]||'index.html'))
@@ -76,7 +76,7 @@ test('Kontrola spustiteľnosti všetkých modulov',async()=>{
   }
 })
 
-test('Rýchle zdieľanie, výber obrázka a nezávislé päťsekundové vrátenie',async()=>{
+test('Rýchle zdieľanie, umiestnenie tlačidiel a nezávislé päťsekundové vrátenie',async()=>{
   let now=at(75)
   const nodes=new Map(),storage=new Map(),shares=[],timers=new Map()
   const node=()=>({isConnected:true,open:false,classList:{toggle(){},contains(){return false}},children:[],
@@ -85,11 +85,7 @@ test('Rýchle zdieľanie, výber obrázka a nezávislé päťsekundové vráteni
       el.remove=()=>this.children.splice(this.children.indexOf(el),1)
     }})
   const get=sel=>{if(!nodes.has(sel))nodes.set(sel,node());return nodes.get(sel)}
-  const jpg='data:image/jpeg;base64,SGVsbG8='
-  const env={document:{querySelector:get,createElement:name=>name==='canvas'?{
-    getContext:()=>({drawImage(){}}),toDataURL:()=>jpg}:node(),body:node(),addEventListener(){}},
-    URL:{createObjectURL:()=>'blob:sample',revokeObjectURL(){}},
-    Image:class{naturalWidth=1920;naturalHeight=1280;async decode(){}},
+  const env={document:{querySelector:get,createElement:node,body:node(),addEventListener(){}},
     window:{scrollTo(){}},location:{search:'?skuska'},navigator:{share:async v=>shares.push(v.text)},
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
     setTimeout:(f,n)=>{timers.set(f,now+n);return f},clearTimeout:f=>timers.delete(f),
@@ -103,7 +99,7 @@ test('Rýchle zdieľanie, výber obrázka a nezávislé päťsekundové vráteni
   const w={...make('wait',10,null),svc:'bistro',arrive:at(15),comp:50}
   ui.init({...empty(),orders:[w,make('second',20,null),make('done',0,5)]})
   const main=()=>get('#main').innerHTML
-  const quick=()=>get('.quick').innerHTML
+  const quick=()=>main().split('class="quick"')[1].split("</div>")[0]
   const bars=get('#undos').children
   assert.equal((quick().match(/<button/g)||[]).length,2)
   assert.ok(quick().includes('>Nič</button>')&&quick().includes('>Double</button>'))
@@ -115,21 +111,6 @@ test('Rýchle zdieľanie, výber obrázka a nezávislé päťsekundové vráteni
   assert.equal(shares[0],'Zatiaľ nič')
   assert.ok(shares[1].includes('Bistro')&&shares[1].includes('Bolt'))
   assert.ok(shares[2].includes('Bistro')&&!shares[2].includes('Bolt'))
-  await ui.act('pictures','')
-  assert.equal((get('#dialog').innerHTML.match(/data-act="picture"/g)||[]).length,4)
-  for(const key of ['mesto','hory','more','none']){
-    await ui.act('picture',key)
-    assert.equal(storage.get('zarobky6-obrazok-test'),key)
-    assert.ok(main().includes(key==='none'?'Vybrať obrázok':key+'.jpg'))
-  }
-  await ui.act('pictures','')
-  const input=get('#ownPhoto')
-  input.files=[{}]
-  await input.onchange({target:input})
-  assert.equal(storage.get('zarobky6-obrazok-test'),jpg)
-  assert.ok(main().includes(jpg))
-  await ui.act('picture','none')
-  assert.ok(!main().includes(jpg))
   await ui.act('deliver','wait')
   assert.equal(ui.order('wait').end,now)
   assert.equal(ui.order('wait').leave,now)
@@ -158,7 +139,6 @@ test('Rýchle zdieľanie, výber obrázka a nezávislé päťsekundové vráteni
   await ui.act('undo','done')
   assert.equal(ui.order('done').end,at(5))
   await ui.act('tab','stats')
-  assert.equal((quick().match(/<button/g)||[]).length,2)
   await ui.act('delete','wait')
   now+=5000
   for(const [fn,at] of timers)if(at<=now)fn()

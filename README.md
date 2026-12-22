@@ -1,4 +1,4 @@
-# Zárobky 6.1
+# Zárobky 6.2
 
 [Otvoriť aplikáciu](https://jakubfarkas-gwtweblease.github.io/Zarobky-6/)
 
@@ -17,9 +17,8 @@ Slovenský denník smien a objednávok pre Bolt, Wolt a Bistro. Funguje bez úč
 - Dvojitá objednávka má jednu sumu a dve doručenia. Kompenzácie sa pripočítavajú k základnej sume. Pri ďalšom zápise môžeš vybrať pripočítanie alebo nahradenie.
 - Tlačidlá Čakám a Odchod merajú čas pri reštaurácii. Vlastné orientačné pravidlá z predošlej verzie sú 15 minút pre Bolt a 7 minút pre Bistro, potom 0,20 € za celú minútu do 2 €. Odhad treba potvrdiť.
 - Prehľad používa miestny dátum doručenia. Hodinovka smeny zahŕňa peniaze za doručenia počas meraných úsekov, vrátane čakania a bez páuz. Hodinovka platformy vychádza z času dokončených objednávok. Súbežné intervaly sa v rámci platformy spájajú.
-- Nad platformami máš stále tlačidlá Nič a Double. Nič pripraví správu „Zatiaľ nič“. Double zdieľa otvorené objednávky a súčet.
+- Vpravo vedľa zárobku sú tlačidlá Double a Nič. Nič pripraví správu „Zatiaľ nič“. Double zdieľa otvorené objednávky a súčet.
 - Šípka na karte zdieľa konkrétnu objednávku. Kôš ju hneď vymaže. Po vymazaní aj doručení máš 5 sekúnd na vrátenie každej zmeny. Ťuknutím na názov otvoríš detail.
-- Na karte so zárobkom alebo v nastaveniach si môžeš vybrať Bratislavu, Tatry, more, vlastnú fotku alebo kartu bez obrázka. Výber aj zmenšená kópia vlastnej fotky zostanú len v tomto zariadení.
 
 ## Vývoj
 

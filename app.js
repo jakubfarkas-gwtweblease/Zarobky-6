@@ -11,7 +11,6 @@ const paths={
   play:'M6 4v16l14-8z',pause:'M8 5v14m8-14v14',stop:'M5 5h14v14H5z',
   sun:'M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0',
   gear:'M10 3V2h4l.6 2.5 2 .9L19 4l2 3-1.5 2.3.6 1.7L22 12v3l-2.6.7-1.1 1.6.6 2.4-3 1.6-2-1.7h-3l-2 1.7-3-1.6.6-2.4-1.1-1.6L2 15v-3l2.5-1 .6-1.7L3.5 7l2-3L8 5.4l2-.9zM15.5 12a3.5 3.5 0 1 0-7 0 3.5 3.5 0 1 0 7 0',
-  photo:'M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M17 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
   share:'M12 15V2m-5 5 5-5 5 5M6 10H4v11h16V10h-2',
   clock:'M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0M12 7v5l3 2',
   check:'M4 12l5 5L20 6', close:'M6 6l12 12M6 18 18 6',back:'m15 6-6 6 6 6',next:'m9 6 6 6-6 6',
@@ -40,15 +39,6 @@ const rate=n=>n===null?'—':money(n)
 let data,tab='home',kind='week',cursor=day(Date.now()),historyDay=cursor,monthCursor=cursor
 let pending=false,offline=false,registration,refreshing=false,sunny=false,review,editId,inputs,toastTimer
 let drawnAt=0
-const pictures=new Map([['mesto','Bratislava'],['hory','Tatry'],['more','More'],['none','Bez obrázka']])
-const pictureKey='zarobky6-obrazok'+(location.search==='?skuska'?'-test':'')
-const ownPicture=value=>typeof value==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(value)
-let picture='none',pictureSrc=''
-try{
-  const saved=localStorage.getItem(pictureKey)
-  if(pictures.has(saved))picture=saved
-  else if(ownPicture(saved)){picture='own';pictureSrc=saved}
-}catch{}
 try{sunny=localStorage.getItem('zarobky6-sun')==='1'}catch{}
 const shift=()=>data.shifts.at(-1)?.end===null?data.shifts.at(-1):null
 const running=s=>s?.parts.at(-1)[1]===null
@@ -133,7 +123,6 @@ function render(){
     ib('settings','gear','Nastavenia')
   $('#tabs').innerHTML=[['home','Dnes','pulse'],['hist','História','cal'],['stats','Štatistiky','chart']].map(([k,t,i])=>
     btn('tab',icon(i,17)+t,tab===k?'selected':'',k)).join('')
-  $('.quick').innerHTML=btn('nothing',icon('share',18)+'Nič','soft')+btn('activeShare',icon('share',18)+'Double','soft')
   $('#dock').innerHTML=keys.map(k=>btn('add',icon(k,25)+services[k],k,k,'Pridať '+services[k])).join('')
   drawnAt=Date.now()
   el.innerHTML=tab==='home'?home(drawnAt):tab==='stats'?analytics(drawnAt):historyView()
@@ -144,11 +133,13 @@ function live(now){
   const w=work(data,day(now),add(day(now),1),now)
   const recent=sum(data.orders.filter(o=>o.end&&o.end>now-hour&&o.end<=now))
   return `<section class="hero">
-    ${picture==='none'?btn('pictures',icon('photo',23)+'Vybrať obrázok','choosePicture'):
-      `<div class="sky" style="background-image:url(${picture==='own'?pictureSrc:picture+'.jpg'})"></div>`+btn('pictures','','choosePicture filled','','Zmeniť obrázok')}
+    <div class="heroTop"><div class="earnings">
     <div class="topline">${long(now)}</div>
     <div class="total" style="--digits:${money(today).length}">${money(today)}</div>
     <div class="sub">${active.length?'Po doručení <b>'+money(today+sum(active))+'</b>':done.length?icon('check',16)+' Všetko doručené':'Dnešný zárobok'}</div>
+    </div><div class="quick" role="group" aria-label="Rýchle zdieľanie">
+      ${btn("activeShare",icon("share",17)+"Double")}${btn("nothing",icon("share",17)+"Nič")}
+    </div></div>
     <div class="metrics">${stat('Za hodinu',rate(w.rate))}${stat('Posledných 60 min',money(recent))}${stat('Doručenia',drops(done))}</div>
   </section>
   <section class="shift card">
@@ -308,45 +299,6 @@ async function share(text){
     close();notify('Text je v schránke.')
   }catch(e){if(e.name!=='AbortError')sheet('Skopíruj text','<pre>'+text+'</pre>')}
 }
-function choosePicture(){
-  const cards=[...pictures].map(([key,name])=>{
-    const preview=key==='none'?`<span>${icon('photo',28)}</span>`:`<img src="${key}.jpg" alt="">`
-    return `<button type="button" data-act="picture" data-id="${key}" aria-pressed="${key===picture}">${preview}${name}</button>`
-  })
-  sheet('Vybrať obrázok','<div class="pictures">'+cards.join('')+'</div>'+
-    btn('ownPicture',icon('photo')+'Vybrať z fotiek','primary full')+
-    '<input type="file" id="ownPhoto" accept="image/*" hidden>')
-  $('#ownPhoto').onchange=usePhoto
-}
-function setPicture(value){
-  const own=ownPicture(value)
-  if(!own&&!pictures.has(value))return
-  picture=own?'own':value
-  pictureSrc=own?value:''
-  close();render()
-  try{localStorage.setItem(pictureKey,value)}catch{notify('Výber sa nepodarilo uložiť.')}
-}
-async function usePhoto(event){
-  const input=event.target,file=input.files[0]
-  if(!file)return
-  input.value=''
-  const url=URL.createObjectURL(file)
-  try{
-    const img=new Image()
-    img.src=url
-    await img.decode()
-    if(!input.isConnected||!dlg.open)return
-    const scale=Math.min(1,768/Math.max(img.naturalWidth,img.naturalHeight))
-    const canvas=document.createElement('canvas')
-    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale))
-    canvas.height=Math.max(1,Math.round(img.naturalHeight*scale))
-    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)
-    const result=canvas.toDataURL('image/jpeg',.84)
-    if(!ownPicture(result))throw Error()
-    setPicture(result)
-  }catch{if(input.isConnected&&dlg.open)warn('Fotku sa nepodarilo otvoriť. Skús inú.')}
-  finally{URL.revokeObjectURL(url)}
-}
 function menu(list){
   return list.map(([act,k,t,id])=>btn(act,icon(k)+`<span class="grow">${t}</span>`+icon('next',17),'entry',id)).join('')
 }
@@ -458,9 +410,9 @@ function shiftDetail(s){
 }
 function settings(){
   sheet('Nastavenia',`<p id="offline">${offline?'✓ Pripravené aj bez internetu':'Offline režim zatiaľ nie je pripravený'}</p>
-    ${menu([['pictures','photo','Vybrať obrázok'],['csvIn','file','Importovať CSV'],['csvOut','share','Exportovať CSV'],['backup','file','Uložiť úplnú zálohu'],['restore','route','Obnoviť zo zálohy'],['recovery','back','Lokálne kópie'],['refresh','pulse',registration?.waiting?'Nainštalovať aktualizáciu':'Skontrolovať aktualizácie']])}
+    ${menu([['csvIn','file','Importovať CSV'],['csvOut','share','Exportovať CSV'],['backup','file','Uložiť úplnú zálohu'],['restore','route','Obnoviť zo zálohy'],['recovery','back','Lokálne kópie'],['refresh','pulse',registration?.waiting?'Nainštalovať aktualizáciu':'Skontrolovať aktualizácie']])}
     <p>Prvá nová objednávka spustí smenu alebo ukončí pauzu. Časy smien sa do CSV neukladajú. Na prenos všetkých údajov použi úplnú zálohu.</p>
-    <p>Záznamy zostávajú v tomto zariadení. Pred vymazaním dát alebo výmenou telefónu si ulož zálohu do Súborov.</p><small>Zárobky 6.1</small>`)
+    <p>Záznamy zostávajú v tomto zariadení. Pred vymazaním dát alebo výmenou telefónu si ulož zálohu do Súborov.</p><small>Zárobky 6.2</small>`)
 }
 function download(body,type,ext){
   const link=document.createElement('a')
@@ -512,9 +464,6 @@ async function act(a,id,b){
       sunny=!sunny
       try{localStorage.setItem('zarobky6-sun',sunny?'1':'0')}catch{}
       render();return
-    case 'pictures':return choosePicture()
-    case 'picture':return setPicture(id)
-    case 'ownPicture':return $('#ownPhoto').click()
     case 'settings':return settings()
     case 'close':return close()
     case 'hide':toast.hidden=true;return
