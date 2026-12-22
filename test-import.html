@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="sk">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skúška importu CSV • Zárobky</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f8;color:#101d31;font:15px/1.35 system-ui;display:flex;flex-direction:column;height:100dvh}
+section{padding:10px 15px;background:#102441;color:white;display:flex;align-items:center;justify-content:center;gap:14px}
+button{color:#031e14;background:#4debae;font:inherit;font-weight:720;border:none;border-radius:12px;padding:12px}
+iframe{flex:1;width:min(100%,520px);border:0;margin:auto;min-height:0}
+small{display:block}
+</style>
+<section>
+<div><b>Skúška importu 5.0</b><small>42 objednávok · 212,50 €</small><small>Iba testovacia databáza</small></div>
+<button type="button" id="sample">Vybrať vzorové CSV</button>
+</section>
+<iframe title="Testovacie Zárobky" src="./?skuska"></iframe>
+<script type="module">
+// Samostatný integračný test s umelými údajmi. Používa vstup súboru v testovacej aplikácii.
+// Výber vzorky je miestny. Samotný import musí potvrdiť človek v náhľade.
+function sampleCSV(){
+  const rows=[['Datum','Sluzba','Suma','Kompenzacia','Prijate','Dorucene','Trvanie_min','Cakanie_prichod','Cakanie_odchod','Cakanie_stav','Dvojita']]
+  for(let i=0;i<42;i++){
+    const t=Date.UTC(2026,11,21-Math.floor(i/6),10,(i%6)*41)
+    const at=m=>new Date(t+m*60000).toISOString()
+    rows.push([at(0).slice(0,10),['Bolt','Wolt','Bistro'][i%3],(3.50+(i*3%7)*0.45).toFixed(2),i%4?'0.00':'0.80',at(0),at(22),22,'','','',Number(i%7===0)])
+  }
+  rows.push(rows[1],['2026-12-21','Prepitne','0.80','0.00','','','','','','',''])
+  return '\ufeff'+rows.map(r=>r.map(s=>'"'+s+'"').join(';')).join('\n')
+}
+document.querySelector('#sample').addEventListener('click',()=>{
+  const app=document.querySelector('iframe').contentDocument
+  if(app?.location.search!=='?skuska'||app.querySelector('header b')?.textContent!=='Test')return
+  const files=new DataTransfer()
+  files.items.add(new File([sampleCSV()],'skuska-zarobky-5.csv',{type:'text/csv'}))
+  const field=app.querySelector('input[type=file]')
+  field.dataset.kind='csvIn'
+  field.files=files.files
+  field.dispatchEvent(new Event('change',{bubbles:true}))
+})
+</script>
+</html>
