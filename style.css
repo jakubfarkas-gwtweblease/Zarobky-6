@@ -23,8 +23,10 @@ p{color:var(--sub);font-size:14px;line-height:1.48;margin:9px 0}
 small,.metric span{display:block;color:var(--sub);font-size:13px;font-weight:600;letter-spacing:-.012em}
 svg{display:block;flex:none}
 button,input,select{font:inherit;letter-spacing:inherit;color:inherit;max-width:100%;min-width:0}
-button{appearance:none;cursor:pointer;touch-action:manipulation;justify-content:center;border:none;border-radius:14px;gap:7px;min-height:46px;padding:0 14px;background:none;font-weight:720;font-size:15px;transition:transform .09s,filter .09s;user-select:none;-webkit-user-select:none}
-button:active{transform:scale(.97);filter:brightness(.91)}
+button{appearance:none;cursor:pointer;touch-action:manipulation;justify-content:center;border:none;border-radius:14px;gap:7px;min-height:46px;padding:0 14px;background:none;font-weight:720;font-size:15px;user-select:none;-webkit-user-select:none}
+button:enabled:active{opacity:.72;transform:scale(.90)}
+@media(prefers-reduced-motion:reduce){button:enabled:active{transform:none}}
+button.total{text-align:left;padding:0;width:100%;transform-origin:left center}
 button:disabled{background:var(--soft)!important;color:var(--sub)!important;cursor:default}
 .round{width:44px;height:44px;min-height:44px;padding:0;flex:none;border-radius:50%}
 .round.on{background:#ffda4e;color:#000}

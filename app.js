@@ -135,7 +135,7 @@ function live(now){
   return `<section class="hero">
     <div class="heroTop"><div class="earnings">
     <div class="topline">${long(now)}</div>
-    <div class="total" style="--digits:${money(today).length}">${money(today)}</div>
+    <button type="button" class="total" data-act="shareTotal" aria-label="Zdieľať dnešný zárobok ${money(today)}" style="--digits:${money(today).length}">${money(today)}</button>
     <div class="sub">${active.length?'Po doručení <b>'+money(today+sum(active))+'</b>':done.length?icon('check',16)+' Všetko doručené':'Dnešný zárobok'}</div>
     </div><div class="quick" role="group" aria-label="Rýchle zdieľanie">
       ${btn("activeShare",icon("share",17)+"Double")}${btn("nothing",icon("share",17)+"Nič")}
@@ -412,7 +412,7 @@ function settings(){
   sheet('Nastavenia',`<p id="offline">${offline?'✓ Pripravené aj bez internetu':'Offline režim zatiaľ nie je pripravený'}</p>
     ${menu([['csvIn','file','Importovať CSV'],['csvOut','share','Exportovať CSV'],['backup','file','Uložiť úplnú zálohu'],['restore','route','Obnoviť zo zálohy'],['recovery','back','Lokálne kópie'],['refresh','pulse',registration?.waiting?'Nainštalovať aktualizáciu':'Skontrolovať aktualizácie']])}
     <p>Prvá nová objednávka spustí smenu alebo ukončí pauzu. Časy smien sa do CSV neukladajú. Na prenos všetkých údajov použi úplnú zálohu.</p>
-    <p>Záznamy zostávajú v tomto zariadení. Pred vymazaním dát alebo výmenou telefónu si ulož zálohu do Súborov.</p><small>Zárobky 6.2</small>`)
+    <p>Záznamy zostávajú v tomto zariadení. Pred vymazaním dát alebo výmenou telefónu si ulož zálohu do Súborov.</p><small>Zárobky 6.3</small>`)
 }
 function download(body,type,ext){
   const link=document.createElement('a')
@@ -522,6 +522,7 @@ async function act(a,id,b){
     case 'saveEdit':return saveEdit()
     case 'report':return sheet('Denný súhrn',btn('shareText',icon('share')+'Zdieľať','full primary')+'<pre>'+dailyText(t)+'</pre>')
     case 'shareText':return share(dlg.querySelector('pre').textContent)
+    case 'shareTotal':return share('Zatiaľ je to '+money(sum(completed(now))).replace(' €','€')+'\nTreba doručiť '+openOrders().length)
     case 'nothing':return share('Zatiaľ nič')
     case 'orderShare':return share(orderText(o))
     case 'activeShare':{
@@ -573,6 +574,25 @@ async function act(a,id,b){
     }
   }
 }
+const feedback=new WeakMap()
+function stopFeedback(button){
+  feedback.get(button)?.cancel()
+}
+function bounce(button){
+  stopFeedback(button)
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const frames=reduced?[{opacity:.55},{opacity:1}]:[
+    {transform:'scale(.90)',opacity:.72},
+    {transform:'scale(1.045)',opacity:1,offset:.49},
+    {transform:'scale(.984)',offset:.76},
+    {transform:'scale(1)'}
+  ]
+  feedback.set(button,button.animate(frames,{duration:reduced?150:310,easing:'ease-out'}))
+}
+document.addEventListener('pointerdown',e=>{
+  const button=e.target.closest('button:enabled')
+  if(button)stopFeedback(button)
+},{passive:true})
 document.addEventListener('click',async e=>{
   if(e.target===dlg){
     const r=dlg.getBoundingClientRect()
@@ -581,6 +601,16 @@ document.addEventListener('click',async e=>{
   }
   const b=e.target.closest('button[data-act]')
   if(!b||pending)return
+  if(b.animate){
+    bounce(b)
+    // Pri prepnutí karty sa tlačidlo vykreslí nanovo.
+    requestAnimationFrame(()=>{
+      if(b.isConnected)return
+      const next=Array.from(document.querySelectorAll('button[data-act]')).find(x=>
+        x.dataset.act===b.dataset.act&&x.dataset.id===b.dataset.id)
+      if(next)bounce(next)
+    })
+  }
   try{await act(b.dataset.act,b.dataset.id,b)}catch(err){warn(b.dataset.act==='refresh'?'Aktualizácia vyžaduje internet.':'Akcia sa nepodarila. Skús znova.')}
 })
 function tick(){

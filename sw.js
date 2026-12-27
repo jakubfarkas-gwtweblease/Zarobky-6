@@ -1,6 +1,6 @@
 const prefix='zarobky-six-v'
-const version=prefix+'620'
-const assetUrl=path=>new URL(path+(['app.js','style.css'].includes(path)?'?v=620':''),root)
+const version=prefix+'630'
+const assetUrl=path=>new URL(path+(['app.js','style.css'].includes(path)?'?v=630':''),root)
 const root=self.registration.scope
 const assets=['./','index.html','app.js','style.css','storage.js','core.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png']
 self.addEventListener('install',e=>e.waitUntil(

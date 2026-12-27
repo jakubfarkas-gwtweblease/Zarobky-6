@@ -111,6 +111,9 @@ test('Rýchle zdieľanie, umiestnenie tlačidiel a nezávislé päťsekundové v
   assert.equal(shares[0],'Zatiaľ nič')
   assert.ok(shares[1].includes('Bistro')&&shares[1].includes('Bolt'))
   assert.ok(shares[2].includes('Bistro')&&!shares[2].includes('Bolt'))
+  assert.ok(main().includes('data-act="shareTotal"'))
+  await ui.act('shareTotal')
+  assert.equal(shares.at(-1),'Zatiaľ je to 6,00€\nTreba doručiť 2')
   await ui.act('deliver','wait')
   assert.equal(ui.order('wait').end,now)
   assert.equal(ui.order('wait').leave,now)
@@ -120,6 +123,8 @@ test('Rýchle zdieľanie, umiestnenie tlačidiel a nezávislé päťsekundové v
   now+=200
   await ui.act('deliver','second')
   assert.equal(bars.length,2)
+  await ui.act('shareTotal')
+  assert.equal(shares.at(-1),'Zatiaľ je to 18,50€\nTreba doručiť 0')
   now+=4799
   await ui.act('undo','wait')
   assert.deepEqual(ui.order('wait'),w)
