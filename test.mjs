@@ -96,6 +96,13 @@ test('Rýchle zdieľanie, umiestnenie tlačidiel a nezávislé päťsekundové v
   const core=file('core.js','utf8').replace(/^export /gm,'')
   const app=file('app.js','utf8').split('\n\nconst $=sel=>').at(-1).split('\nboot()\n')[0]
   const ui=vm.runInNewContext(core+'\nconst $=sel=>'+app+'\n;({act,order,init(d){data=d;render()}})',env)
+  const paid=make('paid',0,5,4580)
+  ui.init({...empty(),orders:[paid]})
+  await ui.act('shareTotal')
+  assert.equal(shares.pop(),'Zatiaľ je to 45,80€\nTreba doručiť 0')
+  ui.init({...empty(),orders:[paid,make('one',10,null,300),make('two',20,null,350)]})
+  await ui.act('shareTotal')
+  assert.equal(shares.pop(),'Zatiaľ je to 45,80€\nTreba doručiť 2\nPotom bude 52.30€')
   const w={...make('wait',10,null),svc:'bistro',arrive:at(15),comp:50}
   ui.init({...empty(),orders:[w,make('second',20,null),make('done',0,5)]})
   const main=()=>get('#main').innerHTML
@@ -113,7 +120,7 @@ test('Rýchle zdieľanie, umiestnenie tlačidiel a nezávislé päťsekundové v
   assert.ok(shares[2].includes('Bistro')&&!shares[2].includes('Bolt'))
   assert.ok(main().includes('data-act="shareTotal"'))
   await ui.act('shareTotal')
-  assert.equal(shares.at(-1),'Zatiaľ je to 6,00€\nTreba doručiť 2')
+  assert.equal(shares.at(-1),'Zatiaľ je to 6,00€\nTreba doručiť 2\nPotom bude 18.50€')
   await ui.act('deliver','wait')
   assert.equal(ui.order('wait').end,now)
   assert.equal(ui.order('wait').leave,now)

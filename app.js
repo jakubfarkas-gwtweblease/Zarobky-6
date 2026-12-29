@@ -412,7 +412,7 @@ function settings(){
   sheet('Nastavenia',`<p id="offline">${offline?'✓ Pripravené aj bez internetu':'Offline režim zatiaľ nie je pripravený'}</p>
     ${menu([['csvIn','file','Importovať CSV'],['csvOut','share','Exportovať CSV'],['backup','file','Uložiť úplnú zálohu'],['restore','route','Obnoviť zo zálohy'],['recovery','back','Lokálne kópie'],['refresh','pulse',registration?.waiting?'Nainštalovať aktualizáciu':'Skontrolovať aktualizácie']])}
     <p>Prvá nová objednávka spustí smenu alebo ukončí pauzu. Časy smien sa do CSV neukladajú. Na prenos všetkých údajov použi úplnú zálohu.</p>
-    <p>Záznamy zostávajú v tomto zariadení. Pred vymazaním dát alebo výmenou telefónu si ulož zálohu do Súborov.</p><small>Zárobky 6.3</small>`)
+    <p>Záznamy zostávajú v tomto zariadení. Pred vymazaním dát alebo výmenou telefónu si ulož zálohu do Súborov.</p><small>Zárobky 6.4</small>`)
 }
 function download(body,type,ext){
   const link=document.createElement('a')
@@ -522,7 +522,12 @@ async function act(a,id,b){
     case 'saveEdit':return saveEdit()
     case 'report':return sheet('Denný súhrn',btn('shareText',icon('share')+'Zdieľať','full primary')+'<pre>'+dailyText(t)+'</pre>')
     case 'shareText':return share(dlg.querySelector('pre').textContent)
-    case 'shareTotal':return share('Zatiaľ je to '+money(sum(completed(now))).replace(' €','€')+'\nTreba doručiť '+openOrders().length)
+    case 'shareTotal':{
+      const active=openOrders(),total=sum(completed(now))
+      const lines=['Zatiaľ je to '+money(total).replace(' €','€'),'Treba doručiť '+active.length]
+      if(active.length)lines.push('Potom bude '+((total+sum(active))/100).toFixed(2)+'€')
+      return share(lines.join('\n'))
+    }
     case 'nothing':return share('Zatiaľ nič')
     case 'orderShare':return share(orderText(o))
     case 'activeShare':{
